@@ -24,6 +24,7 @@ from source.reporting.monte_carlo import (
     sp500_lookback,
     stable_simulation_seed,
 )
+from source.reporting.monte_carlo.stress_test import SIMULATION_MODELS, crash_start_returns, CRASH_WINDOW_YEARS, HISTORICAL_STRESS_SCENARIOS
 from source.reporting.monte_carlo.real_estate_sale_compare import monte_carlo_sale_comparison
 from source.webapp.pages import summary_blocks as blocks
 from source.webapp.pages.earliest_card import earliest_retirement_html
@@ -31,6 +32,36 @@ from source.webapp.pages.benefits_card import double_social_security_html, socia
 from source.webapp.pages.scenarios_card import saved_scenarios_card_html
 from source.webapp.render_helpers import _money, _pct, _shell
 from source.webapp.render_helpers.sale_cards import sale_comparison_card_html
+
+
+def _market_model_html(model: str, assumptions: dict) -> str:
+    """The box above the fan chart that picks the market model the chart and tiles are run with, and one sentence on what it does."""
+    growth = float(assumptions.get("expected_return") or 0.06) * 100.0
+    vol = float(assumptions.get("return_volatility") or 0.12) * 100.0
+    options = "".join(
+        f'<option value="{html.escape(k)}"{" selected" if k == model else ""}>{html.escape(label)}</option>' for k, label in SIMULATION_MODELS
+    )
+    if model == "sp500":
+        note = ("Each year of every future is drawn from the S&amp;P 500's real recorded years, so your growth rate is not used here. "
+                "The Today tab and the report still use random markets.")
+    elif model.startswith("crash_"):
+        year = int(model[6:])
+        name = next((lbl.split(" (")[0] for lbl, y in HISTORICAL_STRESS_SCENARIOS if y == year), str(year))
+        returns = crash_start_returns(year)
+        shown = ", ".join(f"{r * 100:+.0f}%" for r in returns)
+        note = (f"Every future starts with the real {html.escape(name)} returns for its first {len(returns)} years ({shown}), then grows at your "
+                f"{growth:.1f}% a year with {vol:.1f}% ups and downs. Change the growth rate under Assumptions below. "
+                "The Today tab and the report still use random markets.")
+    else:
+        note = (f"Every future is drawn from your Expected yearly growth of {growth:.1f}% with {vol:.1f}% ups and downs "
+                "(change them under Assumptions below).")
+    return (
+        '<form class="inline" style="margin:6px 0 2px" onsubmit="event.preventDefault();'
+        "postJSON('/api/simulation-model', {key: this.model.value}).then(function() { location.reload(); })"
+        '.catch(function(e) { alert(e.message); });">'
+        f'<label>Market model <select name="model" onchange="this.form.requestSubmit()">{options}</select></label></form>'
+        f'<p class="muted small" style="margin:2px 0 8px">{note}</p>'
+    )
 
 
 def _render_monte_carlo_page() -> str:
@@ -49,10 +80,23 @@ def _render_monte_carlo_page() -> str:
     seed = stable_simulation_seed(
         starting_balance=starting_balance, expenses=s["expenses"], income=s["income_for_simulation"], assumptions=assumptions, pools=pools,
     )
-    result = run_simulation(
-        starting_balance=starting_balance, expenses=s["expenses"], income=s["income_for_simulation"], assumptions=assumptions,
-        pools=pools, rng=random.Random(seed),
-    )
+    model = db.simulation_model()
+    if model not in dict(SIMULATION_MODELS):
+        model = "random"
+    # The market model chosen in the box above the chart: the same plan, run with random markets at the plan's growth rate (the default),
+    # with the real S&P 500 years resampled, or with a real crash's first years replayed and the plan's own growth rate after that.
+    if model == "sp500":
+        result = run_historical_bootstrap_simulation(
+            starting_balance=starting_balance, expenses=s["expenses"], income=s["income_for_simulation"], assumptions=assumptions,
+            pools=pools, rng=random.Random(seed ^ 0x5DEECE66D),
+        )
+    else:
+        crash = crash_start_returns(int(model[6:])) if model.startswith("crash_") else None
+        result = run_simulation(
+            starting_balance=starting_balance, expenses=s["expenses"], income=s["income_for_simulation"], assumptions=assumptions,
+            pools=pools, rng=random.Random(seed), forced_returns=crash,
+        )
+    model_html = _market_model_html(model, assumptions)
     mode = db.dollars_mode()
     display = pres.convert_result(result, assumptions, s["this_year"], mode)
     try:
@@ -200,6 +244,7 @@ def _render_monte_carlo_page() -> str:
 </div>
 <p class="muted small" style="margin-bottom:0">We ran {result['iterations']:,} possible market futures against your own savings and spending. Ending balances are in {pres.dollars_caption(mode).replace("ending balances in ", "")}.</p>
 </div>
+{model_html}
 {chart}
 <p class="muted small jump-links" style="margin:2px 0 10px">Jump to: <a href="#levers">Biggest levers</a> &middot; <a href="#assumptions">What-if and assumptions</a> &middot; <a href="#safe-spending">Safe spending</a> &middot; <a href="#earliest-retirement">How early could I stop?</a> &middot; <a href="#ss-fold">Social Security</a></p>
 {double_social_security_html(s["income"], assumptions)}

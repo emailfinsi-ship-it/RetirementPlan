@@ -172,3 +172,4 @@ All calculations, saved data and the Plaid connection. The tutorial video was no
 - Report: when no Roth conversion strategy is chosen on the Drawdown tab, the "Withdrawals with Roth conversions" section now says so and points to the Drawdown tab (it used to add nothing).
 - Report checks: the Medicare double-count warning compares a row naming one person with that person's Medicare start; the 16% volatility re-run reads "is still" when both figures display the same.
 - Screener: the option-volume step shows a real count, honors Cancel and stops at a 60-second budget (names not read are left out and the summary says how many).
+- Explore: a Market model box above the fan chart (random markets at your growth rate, resampled S&P 500 history, or a real crash's first five years then your growth rate); remembered; only the Explore page uses it.

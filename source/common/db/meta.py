@@ -167,3 +167,15 @@ def drawdown_conversion() -> str:
 
 def set_drawdown_conversion(key: str | None) -> None:
     set_meta(_META_DRAWDOWN_CONVERSION, (key or "").strip())
+
+
+_META_SIMULATION_MODEL = "simulation_model"
+
+
+def simulation_model() -> str:
+    """The market model the Explore page's chart uses: "random" (the default), "sp500" or "crash_<year>"."""
+    return (get_meta(_META_SIMULATION_MODEL) or "").strip() or "random"
+
+
+def set_simulation_model(key: str | None) -> None:
+    set_meta(_META_SIMULATION_MODEL, (key or "").strip() or "random")

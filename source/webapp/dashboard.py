@@ -139,6 +139,12 @@ _VIEWER_POSTS = {
 _OWNER_ONLY_PAGES = {"/setup.html", "/setup-wizard.html", "/trading.html", "/trading-live.html", "/stock-analysis.html", "/screener.html", "/orders.html", "/ibkr.html", "/etrade.html"}
 
 
+def _simulation_model_keys() -> tuple[str, ...]:
+    from source.reporting.monte_carlo.stress_test import SIMULATION_MODEL_KEYS as _keys
+
+    return _keys
+
+
 def _conversion_strategy_configs() -> list[dict]:
     """The Legacy Planning strategies (including a saved what-if) a Drawdown conversion choice may name."""
     from source.reporting.aggregate import build_summary as _build_summary
@@ -942,6 +948,12 @@ class Handler(BaseHTTPRequestHandler):
                     if key not in known:
                         raise ValueError("Pick one of the Roth conversion strategies on the Legacy Planning tab.")
                 db.set_drawdown_conversion(key)
+                self._send_json({"ok": True, "key": key})
+            elif path == "/api/simulation-model":
+                key = str(payload.get("key") or "random").strip()
+                if key not in _simulation_model_keys():
+                    raise ValueError("Pick one of the market models in the list.")
+                db.set_simulation_model(key)
                 self._send_json({"ok": True, "key": key})
             elif path == "/api/tour-seen":
                 db.set_tour_seen(True)
