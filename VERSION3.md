@@ -490,3 +490,9 @@ are not touched.
     (E*TRADE: up to four calls each) with a full progress bar, no count and a Cancel that did nothing, so it looked stuck for minutes. It now counts names as it goes
     ("Reading option volume 24 of 60"), checks Cancel between names, gives E*TRADE at most half of a 60-second budget before Yahoo takes the rest, and stops at the budget; names not
     read are left out and the summary says how many. Tests: `tests/test_screener.py`.
+86. **Explore: choose the market model.** A "Market model" box above the fan chart picks how the simulation runs, and the chart, the four tiles and the year table follow it:
+    *Random markets at your growth rate* (the default, as before), *Real S&P 500 history, resampled* (your growth rate is not used), or one of four real crashes (Great Depression,
+    Dot-com, Global Financial Crisis, 1970s stagflation): the first five years of every simulated future replay that crash's real returns, then it grows at your own Expected
+    yearly growth % with your ups and downs. The choice is remembered (`simulation_model` in the settings table, `/api/simulation-model`) and only the Explore page uses it; the
+    Today tab and the report still use random markets, and the page says so. `run_simulation(..., forced_returns=[...])` does the replay and is part of the result cache key.
+    Tests: `tests/test_simulation_model.py`.

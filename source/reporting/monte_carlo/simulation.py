@@ -39,6 +39,7 @@ from source.reporting.monte_carlo.withdrawal import (
 
 def _run_random_simulation(
     *, starting_balance: float, expenses: list, assumptions: dict, income: list, rng, draw_return, pools: dict | None = None,
+    forced_returns: list | None = None,
 ) -> dict:
     """Shared mechanics behind run_simulation() and
     run_historical_bootstrap_simulation() below -- both draw
@@ -92,7 +93,7 @@ def _run_random_simulation(
             path = []
             depleted = False
             for i in range(horizon):
-                r = draw_return(rng)
+                r = forced_returns[i] if forced_returns and i < len(forced_returns) else draw_return(rng)
                 balance = balance * (1 + r)
                 balance -= withdrawals[i]
                 if balance < 0:
@@ -139,7 +140,7 @@ def _run_random_simulation(
             path_tax_total = 0.0
             depleted = False
             for i, year in enumerate(years):
-                r = draw_return(rng)
+                r = forced_returns[i] if forced_returns and i < len(forced_returns) else draw_return(rng)
                 for name in path_pools:
                     path_pools[name] *= (1 + r)
                 path_pools["taxable"] += deposits[i]
@@ -300,10 +301,13 @@ def _memo_put(key: str | None, result: dict) -> None:
 
 def run_simulation(
     *, starting_balance: float, expenses: list, assumptions: dict, income: list | None = None, rng=None,
-    pools: dict | None = None,
+    pools: dict | None = None, forced_returns: list | None = None,
 ) -> dict:
+    """The random (Gaussian) simulation. ``forced_returns`` replays those yearly returns in the first years of every path (say a real
+    crash's first five years), after which each path draws from the plan's own Expected return / Return volatility as usual."""
+    forced = [float(x) for x in forced_returns] if forced_returns else None
     key = _memo_key("gaussian", starting_balance=starting_balance, expenses=expenses, income=income or [],
-                    assumptions=assumptions, pools=pools, rng=rng)
+                    assumptions={**assumptions, "_forced_returns": forced} if forced else assumptions, pools=pools, rng=rng)
     cached = _memo_get(key)
     if cached is not None:
         return cached
@@ -312,8 +316,9 @@ def run_simulation(
     result = _run_random_simulation(
         starting_balance=starting_balance, expenses=expenses, assumptions=assumptions, income=income or [],
         rng=rng or random.Random(), draw_return=lambda r: r.gauss(expected_return, volatility), pools=pools,
+        forced_returns=forced,
     )
-    result["method"] = "gaussian"
+    result["method"] = "gaussian_after_crash" if forced else "gaussian"
     _memo_put(key, result)
     return result
 

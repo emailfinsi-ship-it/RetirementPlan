@@ -67,6 +67,27 @@ HISTORICAL_STRESS_SCENARIOS: tuple[tuple[str, int | None], ...] = (
 )
 
 
+CRASH_WINDOW_YEARS = 5     # how many of a real crash's first years the "crash, then your growth rate" model replays
+
+# What the Explore page's market-model box offers: (key, label). "random" is the plan's own growth rate and ups and downs;
+# "sp500" resamples real recorded years; each crash replays its first years and then goes back to the plan's own growth rate.
+SIMULATION_MODELS: tuple[tuple[str, str], ...] = (
+    ("random", "Random markets at your growth rate"),
+    ("sp500", "Real S&P 500 history, resampled"),
+) + tuple((f"crash_{year}", f"{label.split(' (')[0]} start, then your growth rate") for label, year in HISTORICAL_STRESS_SCENARIOS)
+SIMULATION_MODEL_KEYS = tuple(k for k, _ in SIMULATION_MODELS)
+
+
+def crash_start_returns(start_year: int, years: int = CRASH_WINDOW_YEARS) -> list[float]:
+    """The real S&P 500 returns of ``years`` years from ``start_year`` (stops at the first year not on record)."""
+    out: list[float] = []
+    for y in range(int(start_year), int(start_year) + years):
+        if y not in _SP500_ANNUAL_RETURNS:
+            break
+        out.append(_SP500_ANNUAL_RETURNS[y])
+    return out
+
+
 def sp500_average_return(years: int | None = None) -> float:
     """The S&P 500's compound (geometric) average annual total return over
     the most recent `years` recorded years (None = every year on record in
